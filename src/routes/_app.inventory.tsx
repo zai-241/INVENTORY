@@ -105,10 +105,10 @@ function Inventory() {
               <tr className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest bg-secondary/40">
                 <th className="px-2 sm:px-4 py-3">Product</th>
                 <th className="px-2 sm:px-4 py-3 hidden md:table-cell">SKU</th>
-                <th className="px-2 sm:px-4 py-3 hidden lg:table-cell">Category</th>
+                <th className="px-2 sm:px-4 py-3 hidden xl:table-cell">Category</th>
                 <th className="px-2 sm:px-4 py-3 hidden 2xl:table-cell">Supplier</th>
                 <th className="px-2 sm:px-4 py-3 text-right hidden xl:table-cell">Wholesale</th>
-                <th className="px-2 sm:px-4 py-3 text-right hidden lg:table-cell">Last price</th>
+                <th className="px-2 sm:px-4 py-3 text-right hidden xl:table-cell">Last price</th>
                 <th className="px-2 sm:px-4 py-3 text-right">Stock</th>
                 <th className="px-2 sm:px-4 py-3 text-right hidden sm:table-cell">Price</th>
                 <th className="px-2 sm:px-4 py-3">Status</th>
@@ -133,12 +133,12 @@ function Inventory() {
                   <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden md:table-cell font-mono text-xs">
                     {p.sku}
                   </td>
-                  <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden lg:table-cell">{p.category}</td>
+                  <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden xl:table-cell">{p.category}</td>
                   <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden 2xl:table-cell">
                     {suppliers.find((s) => s.id === p.supplierId)?.name ?? "—"}
                   </td>
                   <td className="px-2 sm:px-4 py-4 text-right text-muted-foreground hidden xl:table-cell">{money(p.cost, settings.currency)}</td>
-                  <td className="px-2 sm:px-4 py-4 text-right text-muted-foreground hidden lg:table-cell">
+                  <td className="px-2 sm:px-4 py-4 text-right text-muted-foreground hidden xl:table-cell">
                     {p.lastPrice ? money(p.lastPrice, settings.currency) : "—"}
                   </td>
                   <td className="px-2 sm:px-4 py-4 text-right font-mono">{p.stock}</td>
