@@ -12,7 +12,12 @@ const product = z.object({
   stock: z.number().int().min(0),
   threshold: z.number().int().min(0),
   price: z.number().min(0),
+  /** What the shop pays for one. */
   cost: z.number().min(0),
+  /** The lowest price the shop will accept, or 0 when there isn't one. */
+  lastPrice: z.number().min(0).default(0),
+  /** A web address, or the photo itself when the shop lives in the browser. */
+  image: z.string().default(""),
 });
 
 const supplier = z.object({
@@ -36,6 +41,16 @@ const transaction = z.object({
   amount: z.number().min(0),
   party: z.string(),
   voided: z.boolean(),
+  by: z.string().default(""),
+});
+
+const activity = z.object({
+  id: z.string(),
+  date: z.string().datetime(),
+  action: z.string(),
+  item: z.string(),
+  details: z.string(),
+  by: z.string(),
 });
 
 const settings = z.object({
@@ -53,6 +68,7 @@ export const inventorySchema = z.object({
   products: z.array(product),
   suppliers: z.array(supplier),
   transactions: z.array(transaction),
+  activity: z.array(activity).default([]), // Backups made before there was a log don't have one
   settings,
 });
 
@@ -60,6 +76,7 @@ export type Inventory = z.infer<typeof inventorySchema>;
 export type Product = z.infer<typeof product>;
 export type Supplier = z.infer<typeof supplier>;
 export type Transaction = z.infer<typeof transaction>;
+export type Activity = z.infer<typeof activity>;
 export type TransactionType = Transaction["type"];
 export type Settings = z.infer<typeof settings>;
 
@@ -70,6 +87,7 @@ export const emptyInventory = (): Inventory => ({
   products: [],
   suppliers: [],
   transactions: [],
+  activity: [],
   settings: { company: "My Shop", email: "", phone: "", currency: "PHP", threshold: 5 },
 });
 
@@ -80,6 +98,11 @@ const refuse = (message: string): never => {
 };
 const newId = () => crypto.randomUUID();
 const cents = (n: number) => Math.round(n * 100) / 100 + 0; // "+ 0" turns -0 into 0
+
+const log = (state: Inventory, now: Date, action: string, item: string, details = ""): Inventory => ({
+  ...state,
+  activity: [{ id: newId(), date: now.toISOString(), action, item, details, by: "You" }, ...state.activity].slice(0, 500),
+});
 
 export const stockStatus = (p: Pick<Product, "stock" | "threshold">): StockStatus =>
   p.stock <= 0 ? "out-of-stock" : p.stock <= p.threshold ? "low-stock" : "in-stock";
@@ -92,6 +115,7 @@ export const stockChange = (t: Pick<Transaction, "type" | "quantity">) =>
 
 export type ProductInput = Omit<Product, "id"> & { id?: string };
 
+
 export function saveProduct(state: Inventory, input: ProductInput, now = new Date()): Inventory {
   const name = input.name.trim();
   const sku = input.sku.trim().toUpperCase();
@@ -100,7 +124,7 @@ export function saveProduct(state: Inventory, input: ProductInput, now = new Dat
   if (!sku) refuse("Enter a SKU.");
   if (state.products.some((p) => p.id !== input.id && p.sku.toUpperCase() === sku))
     refuse(`Another product already uses the SKU ${sku}.`);
-  for (const [label, n] of [["Price", input.price], ["Cost", input.cost]] as const)
+  for (const [label, n] of [["Selling price", input.price], ["Wholesale price", input.cost], ["Last price", input.lastPrice]] as const)
     if (!Number.isFinite(n) || n < 0) refuse(`${label} must be 0 or more.`);
   if (!Number.isInteger(input.threshold) || input.threshold < 0) refuse("The reorder level must be a whole number.");
 
@@ -111,23 +135,32 @@ export function saveProduct(state: Inventory, input: ProductInput, now = new Dat
     threshold: input.threshold,
     price: cents(input.price),
     cost: cents(input.cost),
+    lastPrice: cents(input.lastPrice),
+    image: input.image,
   };
   if (existing) {
     // Stock only changes through transactions, so the history always adds up
-    return { ...state, products: state.products.map((p) => (p.id === existing.id ? { ...p, ...details } : p)) };
+    const changed = ([["SKU", "sku"], ["Price", "price"], ["Wholesale price", "cost"], ["Last price", "lastPrice"], ["Reorder level", "threshold"]] as const)
+      .filter(([, key]) => existing[key] !== details[key])
+      .map(([label, key]) => `${label} ${existing[key]} → ${details[key]}`);
+    if (existing.name !== name) changed.unshift(`Name was ${existing.name}`);
+    const next = { ...state, products: state.products.map((p) => (p.id === existing.id ? { ...p, ...details } : p)) };
+    return log(next, now, "Product updated", name, changed.join(", "));
   }
   if (!Number.isInteger(input.stock) || input.stock < 0) refuse("Stock must be a whole number.");
   const added = { ...details, id: newId(), stock: 0 };
-  const next = { ...state, products: [added, ...state.products] };
+  const next = log({ ...state, products: [added, ...state.products] }, now, "Product added", name, `Starting stock: ${input.stock}`);
   return input.stock
     ? record(next, { type: "adjustment", productId: added.id, quantity: input.stock, party: "Starting stock" }, now)
     : next;
 }
 
-export const deleteProduct = (state: Inventory, id: string): Inventory => ({
-  ...state,
-  products: state.products.filter((p) => p.id !== id),
-});
+export function deleteProduct(state: Inventory, id: string, now = new Date()): Inventory {
+  const item = state.products.find((p) => p.id === id);
+  if (!item) return state;
+  const next = { ...state, products: state.products.filter((p) => p.id !== id) };
+  return log(next, now, "Product deleted", item.name, `SKU ${item.sku}, ${item.stock} in stock`);
+}
 
 // ── Transactions ──────────────────────────────────────────
 
@@ -160,6 +193,7 @@ export function record(state: Inventory, input: TransactionInput, now = new Date
     amount: cents(unit * quantity),
     party: input.party?.trim() ?? "",
     voided: false,
+    by: "",
   };
   return {
     ...state,
@@ -170,37 +204,43 @@ export function record(state: Inventory, input: TransactionInput, now = new Date
 }
 
 /** Cancels a mistake. The entry stays in the list, and the stock goes back. */
-export function voidTransaction(state: Inventory, id: string): Inventory {
+export function voidTransaction(state: Inventory, id: string, now = new Date()): Inventory {
   const entry = state.transactions.find((t) => t.id === id && !t.voided);
   if (!entry) return state;
   const item = state.products.find((p) => p.id === entry.productId);
   if (item && item.stock - stockChange(entry) < 0)
     refuse(`Can't cancel this: some of the ${item.name} it added has already been sold.`);
-  return {
+  const next = {
     ...state,
     transactions: state.transactions.map((t) => (t.id === id ? { ...t, voided: true } : t)),
     products: state.products.map((p) => (p.id === entry.productId ? { ...p, stock: p.stock - stockChange(entry) } : p)),
   };
+  return log(next, now, "Transaction cancelled", entry.product, entry.id);
 }
 
 // ── Suppliers ─────────────────────────────────────────────
 
-export function saveSupplier(state: Inventory, input: Omit<Supplier, "id"> & { id?: string }): Inventory {
+export type SupplierInput = Omit<Supplier, "id"> & { id?: string };
+
+export function saveSupplier(state: Inventory, input: SupplierInput, now = new Date()): Inventory {
   const name = input.name.trim();
   if (!name) refuse("Enter a supplier name.");
   if (state.suppliers.some((s) => s.id !== input.id && s.name.toLowerCase() === name.toLowerCase()))
     refuse(`${name} is already in your list.`);
   const saved = { ...input, name, id: input.id ?? newId() };
-  return {
+  const next = {
     ...state,
     suppliers: input.id ? state.suppliers.map((s) => (s.id === input.id ? saved : s)) : [saved, ...state.suppliers],
   };
+  return log(next, now, input.id ? "Supplier updated" : "Supplier added", name);
 }
 
-export function deleteSupplier(state: Inventory, id: string): Inventory {
+export function deleteSupplier(state: Inventory, id: string, now = new Date()): Inventory {
   const used = state.products.filter((p) => p.supplierId === id).length;
   if (used) refuse(`${used} product${used === 1 ? " uses" : "s use"} this supplier. Change them first, or mark the supplier inactive.`);
-  return { ...state, suppliers: state.suppliers.filter((s) => s.id !== id) };
+  const gone = state.suppliers.find((s) => s.id === id);
+  if (!gone) return state;
+  return log({ ...state, suppliers: state.suppliers.filter((s) => s.id !== id) }, now, "Supplier deleted", gone.name);
 }
 
 // ── Reports ───────────────────────────────────────────────

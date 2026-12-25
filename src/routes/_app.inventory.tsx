@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Search, Plus, MoreHorizontal } from "lucide-react";
 import { Choice, Confirm, Empty, Field, FormDialog, number, text, type Question } from "@/components/Fields";
@@ -7,8 +7,8 @@ import { TransactionDialog } from "@/components/TransactionDialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { deleteProduct, saveProduct, stockStatus, type Product, type TransactionType } from "@/lib/inventory";
-import { change, money, useInventory } from "@/lib/store";
+import { stockStatus, type Product, type TransactionType } from "@/lib/inventory";
+import { money, shop, useInventory } from "@/lib/store";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 
@@ -52,8 +52,8 @@ function Inventory() {
               {filtered.length} of {products.length} items
             </p>
           </div>
-          <div className="flex gap-2">
-            <div className="relative flex-1 md:w-64">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-40 flex-1 md:w-64">
               <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={q}
@@ -67,7 +67,7 @@ function Inventory() {
               aria-label="Filter by stock"
               value={status ?? ""}
               onChange={(e) => navigate({ search: (s) => ({ ...s, status: (e.target.value || undefined) as typeof status }), replace: true })}
-              className="rounded-lg bg-secondary px-2 text-sm outline-none focus:ring-2 focus:ring-ring/30"
+              className="min-h-9 rounded-lg bg-secondary px-2 text-sm outline-none focus:ring-2 focus:ring-ring/30"
             >
               <option value="">Any stock</option>
               <option value="attention">Needs restocking</option>
@@ -103,42 +103,52 @@ function Inventory() {
           <table className="w-full text-left">
             <thead>
               <tr className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest bg-secondary/40">
-                <th className="px-6 py-3">Product</th>
-                <th className="px-6 py-3 hidden md:table-cell">SKU</th>
-                <th className="px-6 py-3 hidden lg:table-cell">Category</th>
-                <th className="px-6 py-3 hidden lg:table-cell">Supplier</th>
-                <th className="px-6 py-3 text-right">Stock</th>
-                <th className="px-6 py-3 text-right hidden sm:table-cell">Price</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3" />
+                <th className="px-2.5 sm:px-6 py-3">Product</th>
+                <th className="px-2.5 sm:px-6 py-3 hidden md:table-cell">SKU</th>
+                <th className="px-2.5 sm:px-6 py-3 hidden lg:table-cell">Category</th>
+                <th className="px-2.5 sm:px-6 py-3 hidden xl:table-cell">Supplier</th>
+                <th className="px-2.5 sm:px-6 py-3 text-right hidden xl:table-cell">Wholesale</th>
+                <th className="px-2.5 sm:px-6 py-3 text-right hidden lg:table-cell">Last price</th>
+                <th className="px-2.5 sm:px-6 py-3 text-right">Stock</th>
+                <th className="px-2.5 sm:px-6 py-3 text-right hidden sm:table-cell">Price</th>
+                <th className="px-2.5 sm:px-6 py-3">Status</th>
+                <th className="px-2.5 sm:px-6 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-sm">
               {filtered.map((p) => (
                 <tr key={p.id} className="hover:bg-secondary/40 transition-colors">
-                  <td className="px-6 py-4">
+                  <td className="px-2.5 sm:px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="size-9 rounded-lg bg-gradient-to-br from-primary/15 to-primary-glow/15 text-primary grid place-items-center text-xs font-bold">
-                        {p.name.charAt(0)}
-                      </div>
+                      {p.image ? (
+                        <img src={p.image} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg border border-border object-cover" />
+                      ) : (
+                        <div className="size-9 shrink-0 rounded-lg bg-gradient-to-br from-primary/15 to-primary-glow/15 text-primary grid place-items-center text-xs font-bold">
+                          {p.name.charAt(0)}
+                        </div>
+                      )}
                       <span className="font-medium">{p.name}</span>
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-muted-foreground hidden md:table-cell font-mono text-xs">
+                  <td className="px-2.5 sm:px-6 py-4 text-muted-foreground hidden md:table-cell font-mono text-xs">
                     {p.sku}
                   </td>
-                  <td className="px-6 py-4 text-muted-foreground hidden lg:table-cell">{p.category}</td>
-                  <td className="px-6 py-4 text-muted-foreground hidden lg:table-cell">
+                  <td className="px-2.5 sm:px-6 py-4 text-muted-foreground hidden lg:table-cell">{p.category}</td>
+                  <td className="px-2.5 sm:px-6 py-4 text-muted-foreground hidden xl:table-cell">
                     {suppliers.find((s) => s.id === p.supplierId)?.name ?? "—"}
                   </td>
-                  <td className="px-6 py-4 text-right font-mono">{p.stock}</td>
-                  <td className="px-6 py-4 text-right hidden sm:table-cell font-medium">
+                  <td className="px-2.5 sm:px-6 py-4 text-right text-muted-foreground hidden xl:table-cell">{money(p.cost, settings.currency)}</td>
+                  <td className="px-2.5 sm:px-6 py-4 text-right text-muted-foreground hidden lg:table-cell">
+                    {p.lastPrice ? money(p.lastPrice, settings.currency) : "—"}
+                  </td>
+                  <td className="px-2.5 sm:px-6 py-4 text-right font-mono">{p.stock}</td>
+                  <td className="px-2.5 sm:px-6 py-4 text-right hidden sm:table-cell font-medium">
                     {money(p.price, settings.currency)}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-2.5 sm:px-6 py-4">
                     <StatusBadge status={stockStatus(p)} />
                   </td>
-                  <td className="px-6 py-4 text-right">
+                  <td className="px-2.5 sm:px-6 py-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         aria-label={`Actions for ${p.name}`}
@@ -159,7 +169,7 @@ function Inventory() {
                               title: `Delete ${p.name}?`,
                               description: `Its ${p.stock} items leave your stock count. Past transactions stay in your records.`,
                               action: "Delete",
-                              run: () => change((s) => deleteProduct(s, p.id), "Product deleted"),
+                              run: () => shop.deleteProduct(p),
                             })
                           }
                         >
@@ -192,42 +202,69 @@ function Inventory() {
   );
 }
 
+const usualCategories = ["Electronics", "Computers", "Peripherals", "Audio", "Displays", "Furniture", "Tablets", "Other"];
+
 function ProductDialog({ product, onClose }: { product: Product | null; onClose: () => void }) {
   const { products, suppliers, settings } = useInventory();
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [image, setImage] = useState(product?.image ?? "");
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!photo) return setPreview("");
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   return (
     <FormDialog
       title={product ? "Edit product" : "New product"}
       description={product ? "To change the stock, record a transaction instead." : `Prices are in ${settings.currency}.`}
       onClose={onClose}
       onSave={(form) =>
-        change(
-          (s) =>
-            saveProduct(s, {
-              id: product?.id,
-              name: text(form, "name"),
-              sku: text(form, "sku"),
-              category: text(form, "category"),
-              supplierId: text(form, "supplierId"),
-              stock: product?.stock ?? number(form, "stock"),
-              threshold: number(form, "threshold"),
-              price: number(form, "price"),
-              cost: number(form, "cost"),
-            }),
-          "Product saved",
+        shop.saveProduct(
+          {
+            id: product?.id,
+            name: text(form, "name"),
+            sku: text(form, "sku"),
+            category: text(form, "category"),
+            supplierId: text(form, "supplierId"),
+            stock: product?.stock ?? number(form, "stock"),
+            threshold: number(form, "threshold"),
+            price: number(form, "price"),
+            cost: number(form, "cost"),
+            lastPrice: number(form, "lastPrice") || 0,
+            image,
+          },
+          photo,
+          product?.image,
         )
       }
     >
+      <div className="flex items-center gap-4">
+        {preview || image ? (
+          <img src={preview || image} alt="Product photo" className="size-20 rounded-lg border border-border object-cover" />
+        ) : (
+          <div className="size-20 grid place-items-center rounded-lg border border-border bg-secondary text-xs text-muted-foreground">No photo</div>
+        )}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <Field label="Photo (optional)" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+          {image && !photo && (
+            <button type="button" className="text-xs font-semibold text-destructive hover:underline" onClick={() => setImage("")}>Remove photo</button>
+          )}
+        </div>
+      </div>
       <Field label="Name" name="name" required defaultValue={product?.name} />
       <div className="grid grid-cols-2 gap-4">
         <Field label="SKU" name="sku" required defaultValue={product?.sku} />
         <Field label="Category" name="category" list="categories" defaultValue={product?.category} />
         <Field label="Selling price" name="price" type="number" min={0} step="0.01" required defaultValue={product?.price} />
-        <Field label="Cost" name="cost" type="number" min={0} step="0.01" required defaultValue={product?.cost} />
+        <Field label="Wholesale price (what you pay)" name="cost" type="number" min={0} step="0.01" required defaultValue={product?.cost} />
+        <Field label="Last price (lowest you accept)" name="lastPrice" type="number" min={0} step="0.01" defaultValue={product?.lastPrice || ""} />
         {!product && <Field label="Stock now" name="stock" type="number" min={0} step="1" required defaultValue={0} />}
         <Field label="Reorder level" name="threshold" type="number" min={0} step="1" required defaultValue={product?.threshold ?? settings.threshold} />
       </div>
       <datalist id="categories">
-        {[...new Set(products.map((p) => p.category))].map((c) => <option key={c} value={c} />)}
+        {[...new Set([...products.map((p) => p.category), ...usualCategories])].map((c) => <option key={c} value={c} />)}
       </datalist>
       <Choice label="Supplier" name="supplierId" defaultValue={product?.supplierId}>
         <option value="">None</option>

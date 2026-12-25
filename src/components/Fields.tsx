@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -40,17 +40,22 @@ export function FormDialog({ title, description, saveLabel = "Save", onClose, on
   description: string;
   saveLabel?: string;
   onClose: () => void;
-  onSave: (form: FormData) => boolean;
+  onSave: (form: FormData) => Promise<boolean>;
   children: ReactNode;
 }) {
+  const [saving, setSaving] = useState(false);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <form
           className="space-y-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            if (onSave(new FormData(e.currentTarget))) onClose();
+            if (saving) return;
+            setSaving(true);
+            const saved = await onSave(new FormData(e.currentTarget));
+            setSaving(false);
+            if (saved) onClose();
           }}
         >
           <DialogHeader>
@@ -60,7 +65,7 @@ export function FormDialog({ title, description, saveLabel = "Save", onClose, on
           {children}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit">{saveLabel}</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving…" : saveLabel}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -72,7 +77,7 @@ export interface Question {
   title: string;
   description: string;
   action: string;
-  run: () => void;
+  run: () => unknown;
 }
 
 export function Confirm({ question, onClose }: { question: Question | null; onClose: () => void }) {

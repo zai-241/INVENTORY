@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
-  categoryMix, dailySeries, deleteSupplier, emptyInventory, inventorySchema, netSales, record,
+  categoryMix, dailySeries, deleteProduct, deleteSupplier, emptyInventory, inventorySchema, netSales, record,
   recentTransactions, saveProduct, saveSupplier, stockStatus, toCsv, topProducts, voidTransaction,
 } from "./inventory";
 import { sampleInventory } from "./sample-data";
 
 const now = new Date(2026, 5, 15, 12);
-const input = { name: "Soap", sku: "soap-1", category: "Bath", supplierId: "", stock: 10, threshold: 3, price: 25.5, cost: 20 };
+const input = { name: "Soap", sku: "soap-1", category: "Bath", supplierId: "", stock: 10, threshold: 3, price: 25.5, cost: 20, lastPrice: 23, image: "" };
 const shop = () => saveProduct(emptyInventory(), input, now);
 const id = (s = shop()) => s.products[0].id;
 
@@ -54,6 +54,17 @@ describe("transactions", () => {
     expect(voidTransaction(undone, sold.transactions[0].id).products[0].stock).toBe(10);
     expect(() => voidTransaction(sold, first.transactions[0].id)).toThrow("already been sold");
   });
+});
+
+test("every change to a product is written in the activity log, and old backups without one still open", () => {
+  let s = shop();
+  s = saveProduct(s, { ...input, id: id(s), price: 30 }, now);
+  s = deleteProduct(s, id(s), now);
+  expect(s.activity.map((a) => [a.action, a.details])).toEqual([
+    ["Product deleted", "SKU SOAP-1, 10 in stock"], ["Product updated", "Price 25.5 → 30"], ["Product added", "Starting stock: 10"],
+  ]);
+  const { activity: _, ...old } = shop();
+  expect(inventorySchema.parse(old).activity).toEqual([]);
 });
 
 test("a supplier in use can't be deleted", () => {

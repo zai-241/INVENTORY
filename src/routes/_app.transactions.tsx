@@ -3,9 +3,9 @@ import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Ban, Download, Plus, RotateCcw, Printer, SlidersHorizontal } from "lucide-react";
 import { Confirm, Empty, type Question } from "@/components/Fields";
 import { TransactionDialog } from "@/components/TransactionDialog";
-import { netSales, recentTransactions, toCsv, totalOf, transactionRows, voidTransaction, type Transaction } from "@/lib/inventory";
+import { netSales, recentTransactions, toCsv, totalOf, transactionRows } from "@/lib/inventory";
 import { printReceipt } from "@/lib/receipt";
-import { change, download, money, useInventory } from "@/lib/store";
+import { download, money, shop, useInventory } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_app/transactions")({
@@ -91,7 +91,10 @@ function Transactions() {
                         <Icon className="size-3" /> {t.type}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-medium">{t.product}</td>
+                    <td className="px-6 py-4 font-medium">
+                      {t.product}
+                      {t.by && <span className="block text-xs font-normal text-muted-foreground">by {t.by}</span>}
+                    </td>
                     <td className="px-6 py-4 text-muted-foreground hidden md:table-cell">
                       {t.party || "—"}
                     </td>
@@ -125,7 +128,7 @@ function Transactions() {
                               title: `Cancel ${t.id}?`,
                               description: "The stock goes back to what it was, and the amount leaves your reports. The entry stays in this list.",
                               action: "Cancel transaction",
-                              run: () => change((s) => voidTransaction(s, t.id), "Transaction cancelled"),
+                              run: () => shop.voidTransaction(t.id),
                             })
                           }
                           aria-label={`Cancel ${t.id}`}

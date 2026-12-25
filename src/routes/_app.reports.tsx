@@ -54,7 +54,7 @@ function Reports() {
             Insights across stock, sales and suppliers
           </p>
         </div>
-        <div className="flex gap-2 print:hidden">
+        <div className="flex flex-wrap gap-2 print:hidden">
           <select
             aria-label="Period"
             value={days}

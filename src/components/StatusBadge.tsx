@@ -15,7 +15,7 @@ const labels: Record<StockStatus, string> = {
 export function StatusBadge({ status }: { status: StockStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${styles[status]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${styles[status]}`}
     >
       <span className="size-1.5 rounded-full bg-current" />
       {labels[status]}

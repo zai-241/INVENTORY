@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Choice, Field, FormDialog, number, text } from "@/components/Fields";
-import { record, type TransactionType } from "@/lib/inventory";
-import { change, money, useInventory } from "@/lib/store";
+import type { TransactionType } from "@/lib/inventory";
+import { money, shop, useInventory } from "@/lib/store";
 
 const hints: Record<TransactionType, string> = {
   sale: "Takes items off the shelf.",
@@ -20,6 +20,7 @@ export function TransactionDialog({ productId = "", type: firstType = "sale", on
   const [id, setId] = useState(productId);
   const [quantity, setQuantity] = useState("1");
   const [price, setPrice] = useState<string | null>(null); // null means the product's own price
+  const [request] = useState(() => crypto.randomUUID()); // One form, one transaction, even if it is sent twice
   const product = products.find((p) => p.id === id);
   const unit = price ?? String(product ? (type === "restock" ? product.cost : product.price) : "");
   const total = Number(quantity) * Number(unit);
@@ -31,9 +32,9 @@ export function TransactionDialog({ productId = "", type: firstType = "sale", on
       saveLabel="Record"
       onClose={onClose}
       onSave={(form) =>
-        change(
-          (s) => record(s, { type, productId: id, quantity: number(form, "quantity"), unitPrice: number(form, "price"), party: text(form, "party") }),
-          "Recorded",
+        shop.record(
+          { type, productId: id, quantity: number(form, "quantity"), unitPrice: type === "adjustment" ? undefined : number(form, "price"), party: text(form, "party") },
+          request,
         )
       }
     >
