@@ -67,6 +67,16 @@ const stockIs = (page: Page, n: number) => row(page, "Bar soap").getByRole("cell
 async function inThisBrowser() {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await open(context);
+  for (const width of [390, 768, 1024, 1360, 1536]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${home}/inventory`);
+    const menu = await page.getByRole("button", { name: 'Actions for MacBook Pro 16" M3 Max' }).boundingBox();
+    assert.ok(menu && menu.x + menu.width <= width - 16, `the product menu is cut off at ${width}px`);
+    const hidden = await page.locator("table").evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth);
+    if (width >= 1024) assert.ok(hidden <= 0, `${hidden}px of the product list is hidden at ${width}px`);
+  }
+  await page.setViewportSize({ width: 1400, height: 900 });
+  step("the product list fits on phones, tablets and laptops");
   await page.getByRole("button", { name: "Start my own shop" }).click();
   await page.getByRole("button", { name: "Start empty" }).click();
   await page.getByText("Your shop is ready").waitFor();
