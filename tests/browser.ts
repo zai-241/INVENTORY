@@ -104,6 +104,10 @@ async function inThisBrowser() {
       await page.getByRole("heading", { level: 1 }).waitFor();
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(extra <= 0, `/${path} is ${extra}px too wide at ${width}px`);
+      if (path === "inventory" && width > 320) {
+        const menu = await page.getByRole("button", { name: "Actions for Bar soap" }).boundingBox();
+        assert.ok(menu && menu.x + menu.width <= width, `the Sell menu is off the screen at ${width}px`);
+      }
       if (width === 390) await shot(page, `phone-${path || "home"}`);
     }
   }
