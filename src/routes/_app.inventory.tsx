@@ -103,22 +103,22 @@ function Inventory() {
           <table className="w-full text-left">
             <thead>
               <tr className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest bg-secondary/40">
-                <th className="px-2.5 sm:px-6 py-3">Product</th>
-                <th className="px-2.5 sm:px-6 py-3 hidden md:table-cell">SKU</th>
-                <th className="px-2.5 sm:px-6 py-3 hidden lg:table-cell">Category</th>
-                <th className="px-2.5 sm:px-6 py-3 hidden xl:table-cell">Supplier</th>
-                <th className="px-2.5 sm:px-6 py-3 text-right hidden xl:table-cell">Wholesale</th>
-                <th className="px-2.5 sm:px-6 py-3 text-right hidden lg:table-cell">Last price</th>
-                <th className="px-2.5 sm:px-6 py-3 text-right">Stock</th>
-                <th className="px-2.5 sm:px-6 py-3 text-right hidden sm:table-cell">Price</th>
-                <th className="px-2.5 sm:px-6 py-3">Status</th>
-                <th className="px-2.5 sm:px-6 py-3" />
+                <th className="px-2 sm:px-4 py-3">Product</th>
+                <th className="px-2 sm:px-4 py-3 hidden md:table-cell">SKU</th>
+                <th className="px-2 sm:px-4 py-3 hidden lg:table-cell">Category</th>
+                <th className="px-2 sm:px-4 py-3 hidden 2xl:table-cell">Supplier</th>
+                <th className="px-2 sm:px-4 py-3 text-right hidden xl:table-cell">Wholesale</th>
+                <th className="px-2 sm:px-4 py-3 text-right hidden lg:table-cell">Last price</th>
+                <th className="px-2 sm:px-4 py-3 text-right">Stock</th>
+                <th className="px-2 sm:px-4 py-3 text-right hidden sm:table-cell">Price</th>
+                <th className="px-2 sm:px-4 py-3">Status</th>
+                <th className="px-2 sm:px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-sm">
               {filtered.map((p) => (
                 <tr key={p.id} className="hover:bg-secondary/40 transition-colors">
-                  <td className="px-2.5 sm:px-6 py-4">
+                  <td className="px-2 sm:px-4 py-4">
                     <div className="flex items-center gap-3">
                       {p.image ? (
                         <img src={p.image} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg border border-border object-cover" />
@@ -130,25 +130,25 @@ function Inventory() {
                       <span className="font-medium">{p.name}</span>
                     </div>
                   </td>
-                  <td className="px-2.5 sm:px-6 py-4 text-muted-foreground hidden md:table-cell font-mono text-xs">
+                  <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden md:table-cell font-mono text-xs">
                     {p.sku}
                   </td>
-                  <td className="px-2.5 sm:px-6 py-4 text-muted-foreground hidden lg:table-cell">{p.category}</td>
-                  <td className="px-2.5 sm:px-6 py-4 text-muted-foreground hidden xl:table-cell">
+                  <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden lg:table-cell">{p.category}</td>
+                  <td className="px-2 sm:px-4 py-4 text-muted-foreground hidden 2xl:table-cell">
                     {suppliers.find((s) => s.id === p.supplierId)?.name ?? "—"}
                   </td>
-                  <td className="px-2.5 sm:px-6 py-4 text-right text-muted-foreground hidden xl:table-cell">{money(p.cost, settings.currency)}</td>
-                  <td className="px-2.5 sm:px-6 py-4 text-right text-muted-foreground hidden lg:table-cell">
+                  <td className="px-2 sm:px-4 py-4 text-right text-muted-foreground hidden xl:table-cell">{money(p.cost, settings.currency)}</td>
+                  <td className="px-2 sm:px-4 py-4 text-right text-muted-foreground hidden lg:table-cell">
                     {p.lastPrice ? money(p.lastPrice, settings.currency) : "—"}
                   </td>
-                  <td className="px-2.5 sm:px-6 py-4 text-right font-mono">{p.stock}</td>
-                  <td className="px-2.5 sm:px-6 py-4 text-right hidden sm:table-cell font-medium">
+                  <td className="px-2 sm:px-4 py-4 text-right font-mono">{p.stock}</td>
+                  <td className="px-2 sm:px-4 py-4 text-right hidden sm:table-cell font-medium">
                     {money(p.price, settings.currency)}
                   </td>
-                  <td className="px-2.5 sm:px-6 py-4">
+                  <td className="px-2 sm:px-4 py-4">
                     <StatusBadge status={stockStatus(p)} />
                   </td>
-                  <td className="px-2.5 sm:px-6 py-4 text-right">
+                  <td className="sticky right-0 bg-card px-1 sm:px-4 py-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         aria-label={`Actions for ${p.name}`}

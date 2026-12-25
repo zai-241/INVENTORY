@@ -10,6 +10,8 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-06B6D4?logo=tailwindcss&logoColor=white)
 ![Status](https://img.shields.io/badge/status-ready%20to%20use-brightgreen)
 
+<img src="docs/screenshots/dashboard.png" alt="The dashboard, with stock counts, sales and what needs restocking" width="820">
+
 </div>
 
 An inventory dashboard for a shop or warehouse: stock levels, suppliers, transactions and reports in one clean, indigo interface.
@@ -41,6 +43,17 @@ flowchart TD
 - **Reports:** sales against restocks, best sellers and the value of your stock
 - **Settings:** shop details, currency, staff and backups
 - **Activity Logs:** who added, changed, deleted or cancelled what
+
+<table>
+  <tr>
+    <td width="73%"><img src="docs/screenshots/inventory.png" alt="The product list, with prices, stock and status"></td>
+    <td width="27%"><img src="docs/screenshots/phone.png" alt="The same list on a phone"></td>
+  </tr>
+</table>
+
+<img src="docs/screenshots/reports.png" alt="Reports: sales against restocks, category mix and totals">
+
+*The pictures show the app's built-in sample data.*
 
 ## 🚀 Run it
 
