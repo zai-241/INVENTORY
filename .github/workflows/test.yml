@@ -14,5 +14,35 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install
       - run: bun test
-      - run: bun run typecheck
       - run: bun run build
+      - run: bun run typecheck
+      - run: bun tests/browser.ts
+
+  shared-shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: bun install
+      - name: Start a throwaway Supabase
+        run: |
+          supabase init --force < /dev/null
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+          # Passwords to this database only work on this machine, for these few minutes
+          supabase status -o env | tr -d '"' > /tmp/supabase.env
+          read_setting() { grep "^$1=" /tmp/supabase.env | cut -d= -f2-; }
+          PUBLIC_KEY=$(read_setting PUBLISHABLE_KEY); ADMIN_KEY=$(read_setting SECRET_KEY)
+          {
+            echo "DB_URL=$(read_setting DB_URL)"
+            echo "API_URL=$(read_setting API_URL)"
+            echo "PUBLIC_KEY=${PUBLIC_KEY:-$(read_setting ANON_KEY)}"
+            echo "ADMIN_KEY=${ADMIN_KEY:-$(read_setting SERVICE_ROLE_KEY)}"
+          } >> "$GITHUB_ENV"
+      - name: Run supabase-schema.sql, twice
+        run: for i in 1 2; do psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase-schema.sql; done
+      - run: NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUBLIC_KEY" bun run build
+      - run: bun tests/browser.ts shared

@@ -16,7 +16,7 @@ export function sampleInventory(now = new Date()): Inventory {
       ["p10", "Bose QuietComfort Ultra", "BOSE-QC-ULT", "Audio", "s8", 22, 10, 429],
     ] as const
   ).map(([id, name, sku, category, supplierId, stock, threshold, price]) => ({
-    id, name, sku, category, supplierId, stock, threshold, price, cost: Math.round(price * 0.7),
+    id, name, sku, category, supplierId, stock, threshold, price, cost: Math.round(price * 0.7), lastPrice: Math.round(price * 0.9), image: "",
   }));
 
   // [days ago, type, product number, quantity, customer]
@@ -34,7 +34,7 @@ export function sampleInventory(now = new Date()): Inventory {
       id: `TXN-${String(history.length - i).padStart(4, "0")}`,
       date: date.toISOString(), type, productId: p.id, product: p.name, quantity,
       amount: quantity * (type === "restock" ? p.cost : p.price),
-      party: customer, voided: false,
+      party: customer, voided: false, by: "",
     };
   });
 

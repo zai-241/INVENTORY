@@ -16,6 +16,7 @@ import { Route as AppSuppliersRouteImport } from './routes/_app.suppliers'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppReportsRouteImport } from './routes/_app.reports'
 import { Route as AppInventoryRouteImport } from './routes/_app.inventory'
+import { Route as AppActivityLogsRouteImport } from './routes/_app.activity-logs'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -51,9 +52,15 @@ const AppInventoryRoute = AppInventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => AppRoute,
 } as any)
+const AppActivityLogsRoute = AppActivityLogsRouteImport.update({
+  id: '/activity-logs',
+  path: '/activity-logs',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/activity-logs': typeof AppActivityLogsRoute
   '/inventory': typeof AppInventoryRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
@@ -61,6 +68,7 @@ export interface FileRoutesByFullPath {
   '/transactions': typeof AppTransactionsRoute
 }
 export interface FileRoutesByTo {
+  '/activity-logs': typeof AppActivityLogsRoute
   '/inventory': typeof AppInventoryRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
@@ -71,6 +79,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/_app/activity-logs': typeof AppActivityLogsRoute
   '/_app/inventory': typeof AppInventoryRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/settings': typeof AppSettingsRoute
@@ -82,6 +91,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/activity-logs'
     | '/inventory'
     | '/reports'
     | '/settings'
@@ -89,6 +99,7 @@ export interface FileRouteTypes {
     | '/transactions'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/activity-logs'
     | '/inventory'
     | '/reports'
     | '/settings'
@@ -98,6 +109,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/_app/activity-logs'
     | '/_app/inventory'
     | '/_app/reports'
     | '/_app/settings'
@@ -161,10 +173,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInventoryRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/activity-logs': {
+      id: '/_app/activity-logs'
+      path: '/activity-logs'
+      fullPath: '/activity-logs'
+      preLoaderRoute: typeof AppActivityLogsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppActivityLogsRoute: typeof AppActivityLogsRoute
   AppInventoryRoute: typeof AppInventoryRoute
   AppReportsRoute: typeof AppReportsRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -174,6 +194,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppActivityLogsRoute: AppActivityLogsRoute,
   AppInventoryRoute: AppInventoryRoute,
   AppReportsRoute: AppReportsRoute,
   AppSettingsRoute: AppSettingsRoute,

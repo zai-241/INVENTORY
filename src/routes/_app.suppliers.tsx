@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Mail, Pencil, Phone, Package, Receipt, Trash2 } from "lucide-react";
 import { Confirm, Empty, Field, FormDialog, text, type Question } from "@/components/Fields";
-import { deleteSupplier, saveSupplier, type Supplier } from "@/lib/inventory";
-import { change, useInventory } from "@/lib/store";
+import type { Supplier } from "@/lib/inventory";
+import { shop, useInventory } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_app/suppliers")({
@@ -99,7 +99,7 @@ function Suppliers() {
                     title: `Delete ${s.name}?`,
                     description: "Its contact details are removed. Past transactions stay in your records.",
                     action: "Delete",
-                    run: () => change((state) => deleteSupplier(state, s.id), "Supplier deleted"),
+                    run: () => shop.deleteSupplier(s.id),
                   })
                 }
               >
@@ -123,18 +123,14 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | null; onCl
       description="Who you buy from, and how to reach them."
       onClose={onClose}
       onSave={(form) =>
-        change(
-          (s) =>
-            saveSupplier(s, {
-              id: supplier?.id,
-              name: text(form, "name"),
-              contact: text(form, "contact"),
-              email: text(form, "email"),
-              phone: text(form, "phone"),
-              active: form.has("active"),
-            }),
-          "Supplier saved",
-        )
+        shop.saveSupplier({
+          id: supplier?.id,
+          name: text(form, "name"),
+          contact: text(form, "contact"),
+          email: text(form, "email"),
+          phone: text(form, "phone"),
+          active: form.has("active"),
+        })
       }
     >
       <Field label="Name" name="name" required defaultValue={supplier?.name} />

@@ -11,12 +11,16 @@ import {
   Plus,
   Moon,
   Sun,
+  History,
+  LogOut,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Confirm, type Question } from "@/components/Fields";
 import { emptyInventory, stockStatus } from "@/lib/inventory";
-import { change, useInventory } from "@/lib/store";
+import { SignIn } from "@/components/SignIn";
+import { connect, refresh, shop, signOut, useAccount, useInventory } from "@/lib/store";
+import { isShared } from "@/lib/supabase";
 
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -25,6 +29,8 @@ const nav = [
   { to: "/suppliers", label: "Suppliers", icon: Users },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/settings", label: "Settings", icon: Settings },
+  // Last, because phones only have room for the ones before it. Settings links to it too
+  { to: "/activity-logs", label: "Activity Logs", icon: History },
 ];
 
 function useActive(path: string, exact?: boolean) {
@@ -76,6 +82,13 @@ function NavItem({ item }: { item: (typeof nav)[number] }) {
 }
 
 export function AppShell() {
+  const account = useAccount();
+  useEffect(connect, []);
+  return account.status === "ready" ? <Shell /> : <SignIn account={account} />;
+}
+
+function Shell() {
+  const account = useAccount();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const current = nav.find((n) => (n.exact ? pathname === n.to : pathname.startsWith(n.to)));
   const title = current?.label ?? "Dashboard";
@@ -111,7 +124,7 @@ export function AppShell() {
             </div>
             <div className="flex-1 overflow-hidden">
               <p className="text-sm font-semibold truncate">{settings.company}</p>
-              <p className="text-xs text-muted-foreground truncate">Saved in this browser</p>
+              <p className="text-xs text-muted-foreground truncate">{isShared ? account.email : "Saved in this browser"}</p>
             </div>
           </Link>
         </div>
@@ -155,6 +168,16 @@ export function AppShell() {
               {needsStock > 0 && <span className="absolute top-1.5 right-1.5 size-2 bg-destructive rounded-full ring-2 ring-card" />}
             </Link>
             <ThemeToggle />
+            {isShared && (
+              <button
+                onClick={signOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="size-9 grid place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              >
+                <LogOut className="size-4" />
+              </button>
+            )}
             <Button size="sm" className="hidden md:inline-flex shadow-glow" asChild>
               <Link to="/inventory" search={{ add: true }}>
                 <Plus className="size-4" /> New Product
@@ -164,6 +187,12 @@ export function AppShell() {
         </header>
 
         <div className="p-4 md:p-6 flex-1">
+          {account.problem && (
+            <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-5 py-3 text-sm">
+              <p>This list may be out of date. {account.problem}</p>
+              <Button size="sm" variant="outline" onClick={refresh}>Refresh</Button>
+            </div>
+          )}
           {sample && (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-5 py-3 text-sm">
               <p>You're looking at sample data. Try anything you like.</p>
@@ -175,7 +204,7 @@ export function AppShell() {
                     title: "Start with an empty shop?",
                     description: "This removes the sample products, suppliers and transactions, and any changes you made to them.",
                     action: "Start empty",
-                    run: () => change(emptyInventory, "Your shop is ready. Add your first product."),
+                    run: () => shop.replace(emptyInventory(), "Your shop is ready. Add your first product."),
                   })
                 }
               >
@@ -201,7 +230,7 @@ export function AppShell() {
         >
           <Plus className="size-5" />
         </Link>
-        {nav.slice(2).map((item) => (
+        {nav.slice(2, 6).map((item) => (
           <MobileNavLink key={item.to} item={item} />
         ))}
       </nav>
