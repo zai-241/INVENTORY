@@ -1,4 +1,4 @@
-import { Link, useRouterState, Outlet } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState, Outlet } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Package,
@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Confirm, type Question } from "@/components/Fields";
+import { emptyInventory, stockStatus } from "@/lib/inventory";
+import { change, useInventory } from "@/lib/store";
 
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -76,6 +79,10 @@ export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const current = nav.find((n) => (n.exact ? pathname === n.to : pathname.startsWith(n.to)));
   const title = current?.label ?? "Dashboard";
+  const navigate = useNavigate();
+  const { products, settings, sample } = useInventory();
+  const needsStock = products.filter((p) => stockStatus(p) !== "in-stock").length;
+  const [question, setQuestion] = useState<Question | null>(null);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex">
@@ -98,15 +105,15 @@ export function AppShell() {
         </nav>
 
         <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3 p-2 rounded-xl hover:bg-secondary cursor-pointer transition-colors">
+          <Link to="/settings" className="flex items-center gap-3 p-2 rounded-xl hover:bg-secondary transition-colors">
             <div className="size-10 rounded-full bg-gradient-to-br from-primary to-primary-glow grid place-items-center text-primary-foreground font-semibold text-sm">
-              MS
+              {settings.company.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 overflow-hidden">
-              <p className="text-sm font-semibold truncate">Marcus Sterling</p>
-              <p className="text-xs text-muted-foreground truncate">Inventory Manager</p>
+              <p className="text-sm font-semibold truncate">{settings.company}</p>
+              <p className="text-xs text-muted-foreground truncate">Saved in this browser</p>
             </div>
-          </div>
+          </Link>
         </div>
       </aside>
 
@@ -120,30 +127,64 @@ export function AppShell() {
             <h1 className="text-base md:text-lg font-semibold">{title}</h1>
           </div>
           <div className="flex items-center gap-2 md:gap-3">
-            <div className="relative hidden sm:block">
+            <form
+              className="relative hidden sm:block"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+                e.currentTarget.reset();
+                navigate({ to: "/inventory", search: { q } });
+              }}
+            >
               <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
-                type="text"
+                name="q"
+                type="search"
+                aria-label="Search inventory"
                 placeholder="Search inventory..."
                 className="w-48 md:w-64 pl-9 pr-4 py-2 bg-secondary border-none rounded-full text-sm focus:ring-2 focus:ring-ring/30 outline-none transition-all"
               />
-            </div>
-            <button
-              aria-label="Notifications"
+            </form>
+            <Link
+              to="/inventory"
+              search={{ status: "attention" }}
+              aria-label={`${needsStock} products need restocking`}
               className="size-9 grid place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors relative"
             >
               <Bell className="size-4" />
-              <span className="absolute top-1.5 right-1.5 size-2 bg-destructive rounded-full ring-2 ring-card" />
-            </button>
+              {needsStock > 0 && <span className="absolute top-1.5 right-1.5 size-2 bg-destructive rounded-full ring-2 ring-card" />}
+            </Link>
             <ThemeToggle />
-            <Button size="sm" className="hidden md:inline-flex shadow-glow">
-              <Plus className="size-4" /> New Product
+            <Button size="sm" className="hidden md:inline-flex shadow-glow" asChild>
+              <Link to="/inventory" search={{ add: true }}>
+                <Plus className="size-4" /> New Product
+              </Link>
             </Button>
           </div>
         </header>
 
         <div className="p-4 md:p-6 flex-1">
+          {sample && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-5 py-3 text-sm">
+              <p>You're looking at sample data. Try anything you like.</p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setQuestion({
+                    title: "Start with an empty shop?",
+                    description: "This removes the sample products, suppliers and transactions, and any changes you made to them.",
+                    action: "Start empty",
+                    run: () => change(emptyInventory, "Your shop is ready. Add your first product."),
+                  })
+                }
+              >
+                Start my own shop
+              </Button>
+            </div>
+          )}
           <Outlet />
+          <Confirm question={question} onClose={() => setQuestion(null)} />
         </div>
       </main>
 
@@ -154,12 +195,13 @@ export function AppShell() {
         ))}
         <Link
           to="/inventory"
+          search={{ add: true }}
           aria-label="Add product"
           className="size-12 bg-gradient-to-br from-primary to-primary-glow rounded-full grid place-items-center shadow-glow -mt-8 text-primary-foreground"
         >
           <Plus className="size-5" />
         </Link>
-        {nav.slice(2, 4).map((item) => (
+        {nav.slice(2).map((item) => (
           <MobileNavLink key={item.to} item={item} />
         ))}
       </nav>
@@ -173,7 +215,7 @@ function MobileNavLink({ item }: { item: (typeof nav)[number] }) {
   return (
     <Link
       to={item.to}
-      className={`flex flex-col items-center gap-1 px-3 py-1 ${
+      className={`flex flex-col items-center gap-1 px-1.5 py-1 ${
         active ? "text-primary" : "text-muted-foreground"
       }`}
     >

@@ -1,4 +1,4 @@
-import type { StockStatus } from "@/lib/mock-data";
+import type { StockStatus } from "@/lib/inventory";
 
 const styles: Record<StockStatus, string> = {
   "in-stock": "bg-success/10 text-success",

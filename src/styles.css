@@ -166,3 +166,9 @@
     text-rendering: optimizeLegibility;
   }
 }
+
+@media print {
+  aside, header, nav {
+    display: none !important;
+  }
+}
