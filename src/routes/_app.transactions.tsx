@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, RotateCcw, Printer } from "lucide-react";
-import { transactions, type Transaction } from "@/lib/mock-data";
+import { useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, Ban, Download, Plus, RotateCcw, Printer, SlidersHorizontal } from "lucide-react";
+import { Confirm, Empty, type Question } from "@/components/Fields";
+import { TransactionDialog } from "@/components/TransactionDialog";
+import { netSales, recentTransactions, toCsv, totalOf, transactionRows, voidTransaction, type Transaction } from "@/lib/inventory";
+import { printReceipt } from "@/lib/receipt";
+import { change, download, money, useInventory } from "@/lib/store";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/transactions")({
   head: () => ({ meta: [{ title: "Transactions — NexusStock" }] }),
@@ -13,30 +17,31 @@ const typeStyles = {
   sale: { icon: ArrowUpRight, bg: "bg-success/10 text-success" },
   restock: { icon: ArrowDownLeft, bg: "bg-primary/10 text-primary" },
   return: { icon: RotateCcw, bg: "bg-warning/15 text-warning" },
+  adjustment: { icon: SlidersHorizontal, bg: "bg-secondary text-muted-foreground" },
 } as const;
 
-const statusStyles: Record<Transaction["status"], string> = {
-  completed: "bg-success/10 text-success",
-  pending: "bg-warning/15 text-warning",
-  refunded: "bg-destructive/10 text-destructive",
-};
-
 function Transactions() {
+  const inventory = useInventory();
+  const { transactions, settings } = inventory;
+  const [adding, setAdding] = useState(false);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const cash = (n: number) => money(n, settings.currency);
+  const month = recentTransactions(inventory, 30);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Today's Sales", value: "$4,798", trend: "+12%" },
-          { label: "This Week", value: "$24,802", trend: "+8.4%" },
-          { label: "Pending", value: "3", trend: "" },
-          { label: "Refunds", value: "$199", trend: "-2%" },
+          { label: "Today's sales", value: cash(netSales(recentTransactions(inventory, 1))) },
+          { label: "Last 7 days", value: cash(netSales(recentTransactions(inventory, 7))) },
+          { label: "Last 30 days", value: cash(netSales(month)) },
+          { label: "Refunds, 30 days", value: cash(totalOf(month, "return")) },
         ].map((s) => (
           <div key={s.label} className="bg-card rounded-2xl border border-border shadow-soft p-5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {s.label}
             </p>
             <p className="text-2xl font-bold mt-2">{s.value}</p>
-            {s.trend && <p className="text-xs text-success font-semibold mt-1">{s.trend}</p>}
           </div>
         ))}
       </div>
@@ -46,10 +51,17 @@ function Transactions() {
           <div>
             <h2 className="font-bold">All Transactions</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Sales, restocks and returns
+              Sales, restocks, returns and corrections
             </p>
           </div>
-          <Button variant="outline" size="sm">Export</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => download("transactions.csv", toCsv(transactionRows(transactions)))}>
+              <Download className="size-4" /> Export
+            </Button>
+            <Button size="sm" className="shadow-glow" onClick={() => setAdding(true)}>
+              <Plus className="size-4" /> New
+            </Button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
@@ -58,7 +70,7 @@ function Transactions() {
                 <th className="px-6 py-3">ID</th>
                 <th className="px-6 py-3 hidden sm:table-cell">Type</th>
                 <th className="px-6 py-3">Product</th>
-                <th className="px-6 py-3 hidden md:table-cell">Customer</th>
+                <th className="px-6 py-3 hidden md:table-cell">Customer / supplier</th>
                 <th className="px-6 py-3 hidden md:table-cell">Date</th>
                 <th className="px-6 py-3 text-right">Qty</th>
                 <th className="px-6 py-3 text-right">Amount</th>
@@ -70,7 +82,7 @@ function Transactions() {
               {transactions.map((t) => {
                 const Icon = typeStyles[t.type].icon;
                 return (
-                  <tr key={t.id} className="hover:bg-secondary/40 transition-colors">
+                  <tr key={t.id} className={`hover:bg-secondary/40 transition-colors ${t.voided ? "text-muted-foreground line-through" : ""}`}>
                     <td className="px-6 py-4 font-mono text-xs text-muted-foreground">{t.id}</td>
                     <td className="px-6 py-4 hidden sm:table-cell">
                       <span
@@ -81,38 +93,59 @@ function Transactions() {
                     </td>
                     <td className="px-6 py-4 font-medium">{t.product}</td>
                     <td className="px-6 py-4 text-muted-foreground hidden md:table-cell">
-                      {t.customer ?? "—"}
+                      {t.party || "—"}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground hidden md:table-cell text-xs">
-                      {t.date}
+                      {new Date(t.date).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}
                     </td>
                     <td className="px-6 py-4 text-right font-mono">{t.quantity}</td>
                     <td className="px-6 py-4 text-right font-semibold">
-                      ${t.amount.toLocaleString()}
+                      {t.type === "adjustment" ? "—" : cash(t.amount)}
                     </td>
                     <td className="px-6 py-4">
                       <span
-                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${statusStyles[t.status]}`}
+                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${t.voided ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}
                       >
-                        {t.status}
+                        {t.voided ? "cancelled" : "completed"}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-4">
+                      <div className="flex justify-end">
                       <button
-                        onClick={() => toast.success(`Receipt ${t.id} sent to printer`)}
-                        aria-label="Print receipt"
+                        onClick={() => printReceipt(t, settings)}
+                        aria-label={`Print receipt ${t.id}`}
                         className="size-8 grid place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
                       >
                         <Printer className="size-4" />
                       </button>
+                      {!t.voided && (
+                        <button
+                          onClick={() =>
+                            setQuestion({
+                              title: `Cancel ${t.id}?`,
+                              description: "The stock goes back to what it was, and the amount leaves your reports. The entry stays in this list.",
+                              action: "Cancel transaction",
+                              run: () => change((s) => voidTransaction(s, t.id), "Transaction cancelled"),
+                            })
+                          }
+                          aria-label={`Cancel ${t.id}`}
+                          className="size-8 grid place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-destructive"
+                        >
+                          <Ban className="size-4" />
+                        </button>
+                      )}
+                      </div>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          {transactions.length === 0 && <Empty>No transactions yet.</Empty>}
         </div>
       </div>
+      {adding && <TransactionDialog onClose={() => setAdding(false)} />}
+      <Confirm question={question} onClose={() => setQuestion(null)} />
     </div>
   );
 }

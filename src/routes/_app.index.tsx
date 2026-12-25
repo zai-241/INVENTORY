@@ -1,11 +1,10 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Package,
   AlertTriangle,
   XCircle,
   TrendingUp,
-  ArrowUpRight,
-  ArrowDownRight,
   Activity,
 } from "lucide-react";
 import {
@@ -17,7 +16,9 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { products, stats, salesData, recentActivity } from "@/lib/mock-data";
+import { Empty } from "@/components/Fields";
+import { dailySeries, netSales, recentTransactions, stockStatus, totalOf } from "@/lib/inventory";
+import { money, useInventory } from "@/lib/store";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export const Route = createFileRoute("/_app/")({
@@ -31,7 +32,7 @@ interface StatCardProps {
   label: string;
   value: string;
   icon: typeof Package;
-  trend?: { value: string; positive?: boolean; label?: string };
+  note: string;
   tint?: "primary" | "warning" | "destructive" | "success";
 }
 
@@ -42,7 +43,7 @@ const tintMap = {
   success: "bg-success/10 text-success",
 };
 
-function StatCard({ label, value, icon: Icon, trend, tint = "primary" }: StatCardProps) {
+function StatCard({ label, value, icon: Icon, note, tint = "primary" }: StatCardProps) {
   return (
     <div className="bg-card rounded-2xl border border-border p-5 shadow-soft hover:shadow-card transition-all">
       <div className="flex items-start justify-between">
@@ -56,55 +57,39 @@ function StatCard({ label, value, icon: Icon, trend, tint = "primary" }: StatCar
           <Icon className="size-5" />
         </div>
       </div>
-      {trend && (
-        <div className="mt-4 flex items-center gap-2 text-xs">
-          <span
-            className={`inline-flex items-center gap-0.5 font-semibold px-1.5 py-0.5 rounded ${
-              trend.positive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
-            }`}
-          >
-            {trend.positive ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
-            {trend.value}
-          </span>
-          {trend.label && <span className="text-muted-foreground">{trend.label}</span>}
-        </div>
-      )}
+      <p className="mt-4 text-xs text-muted-foreground">{note}</p>
     </div>
   );
 }
 
 function Dashboard() {
+  const [days, setDays] = useState(7);
+  const inventory = useInventory();
+  const { products, settings } = inventory;
+  const low = products.filter((p) => stockStatus(p) === "low-stock");
+  const out = products.filter((p) => stockStatus(p) === "out-of-stock");
+  const month = recentTransactions(inventory, 30);
+  const movedIds = [...new Set(inventory.transactions.map((t) => t.productId))];
+  const recent = movedIds.flatMap((id) => products.find((p) => p.id === id) ?? []).slice(0, 6);
+
   return (
     <div className="space-y-6">
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
         <StatCard
           label="Total Products"
-          value={stats.totalProducts.toLocaleString()}
+          value={products.length.toLocaleString()}
           icon={Package}
-          tint="primary"
-          trend={{ value: "+12%", positive: true, label: "from last month" }}
+          note={`${products.reduce((n, p) => n + p.stock, 0).toLocaleString()} items on the shelf`}
         />
+        <StatCard label="Low Stock" value={String(low.length)} icon={AlertTriangle} tint="warning" note="At or below the reorder level" />
+        <StatCard label="Out of Stock" value={String(out.length)} icon={XCircle} tint="destructive" note="Nothing left to sell" />
         <StatCard
-          label="Low Stock Alerts"
-          value={String(stats.lowStock)}
-          icon={AlertTriangle}
-          tint="warning"
-          trend={{ value: "+3", positive: false, label: "needs reorder" }}
-        />
-        <StatCard
-          label="Out of Stock"
-          value={String(stats.outOfStock)}
-          icon={XCircle}
-          tint="destructive"
-          trend={{ value: "-2", positive: true, label: "vs last week" }}
-        />
-        <StatCard
-          label="Monthly Volume"
-          value={`$${(stats.monthlyVolume / 1000).toFixed(1)}k`}
+          label="Sales, last 30 days"
+          value={money(netSales(month), settings.currency)}
           icon={TrendingUp}
           tint="success"
-          trend={{ value: "+8.4%", positive: true, label: "on target" }}
+          note={`${money(totalOf(month, "restock"), settings.currency)} spent on restocks`}
         />
       </div>
 
@@ -114,21 +99,24 @@ function Dashboard() {
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="font-bold">Inventory Movement</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Sales vs restocks · last 7 days</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Sales vs restocks · last {days} days · {settings.currency}</p>
             </div>
             <div className="flex gap-1 text-[11px] font-medium">
-              <button className="px-2.5 py-1 rounded-md bg-secondary text-foreground">7D</button>
-              <button className="px-2.5 py-1 rounded-md text-muted-foreground hover:bg-secondary">
-                30D
-              </button>
-              <button className="px-2.5 py-1 rounded-md text-muted-foreground hover:bg-secondary">
-                90D
-              </button>
+              {[7, 30, 90].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setDays(n)}
+                  aria-pressed={days === n}
+                  className={`px-2.5 py-1 rounded-md ${days === n ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+                >
+                  {n}D
+                </button>
+              ))}
             </div>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={salesData} margin={{ left: -20, right: 0, top: 10, bottom: 0 }}>
+              <AreaChart data={dailySeries(inventory, days)} margin={{ left: 0, right: 0, top: 10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="salesG" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="oklch(0.585 0.215 277)" stopOpacity={0.4} />
@@ -140,7 +128,7 @@ function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="oklch(0.92 0.01 258)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} stroke="oklch(0.55 0.03 258)" />
+                <XAxis dataKey="name" minTickGap={24} axisLine={false} tickLine={false} fontSize={11} stroke="oklch(0.55 0.03 258)" />
                 <YAxis axisLine={false} tickLine={false} fontSize={11} stroke="oklch(0.55 0.03 258)" />
                 <Tooltip
                   contentStyle={{
@@ -172,30 +160,28 @@ function Dashboard() {
         <div className="bg-card rounded-2xl border border-border shadow-soft p-5 md:p-6 space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="font-bold">Action Required</h2>
-            <span className="text-[11px] text-muted-foreground">Live</span>
+            <Link to="/inventory" search={{ status: "attention" }} className="text-xs font-semibold text-primary hover:underline">
+              View all
+            </Link>
           </div>
           <div className="space-y-4">
-            {recentActivity.map((a) => (
-              <div key={a.id} className="flex gap-3">
+            {out.length + low.length === 0 && <p className="text-sm text-muted-foreground">Nothing needs restocking.</p>}
+            {[...out, ...low].slice(0, 5).map((p) => (
+              <Link key={p.id} to="/inventory" search={{ q: p.sku }} className="flex gap-3">
                 <div
                   className={`size-10 rounded-xl flex-shrink-0 grid place-items-center ${
-                    a.type === "warning"
-                      ? "bg-warning/15 text-warning"
-                      : a.type === "info"
-                      ? "bg-primary/10 text-primary"
-                      : "bg-secondary text-muted-foreground"
+                    p.stock ? "bg-warning/15 text-warning" : "bg-destructive/10 text-destructive"
                   }`}
                 >
                   <Activity className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold truncate">{a.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{a.description}</p>
-                  <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-wider">
-                    {a.time}
+                  <p className="text-sm font-semibold truncate">{p.name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {p.stock ? `${p.stock} left, reorder at ${p.threshold}` : "Out of stock"}
                   </p>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -227,7 +213,7 @@ function Dashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-sm">
-              {products.slice(0, 6).map((p) => (
+              {recent.map((p) => (
                 <tr key={p.id} className="hover:bg-secondary/40 transition-colors">
                   <td className="px-6 py-4 font-medium">{p.name}</td>
                   <td className="px-6 py-4 text-muted-foreground hidden md:table-cell font-mono text-xs">
@@ -238,12 +224,13 @@ function Dashboard() {
                   </td>
                   <td className="px-6 py-4 text-right font-mono">{p.stock}</td>
                   <td className="px-6 py-4">
-                    <StatusBadge status={p.status} />
+                    <StatusBadge status={stockStatus(p)} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {recent.length === 0 && <Empty>No movements yet.</Empty>}
         </div>
       </div>
     </div>
