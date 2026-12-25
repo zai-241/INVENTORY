@@ -180,7 +180,7 @@ async function sharedShop() {
 
   await go(owner, "Settings");
   await owner.locator("input[type=file]").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(sampleInventory())) });
-  await owner.getByRole("button", { name: "Restore backup" }).last().click();
+  await owner.getByRole("alertdialog").getByRole("button", { name: "Restore backup" }).click();
   await owner.getByText("Backup restored").waitFor();
   await staff.getByRole("row", { name: /Sony WH-1000XM5/ }).waitFor();
   await go(owner, "Activity Logs");

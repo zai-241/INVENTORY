@@ -52,8 +52,8 @@ function Inventory() {
               {filtered.length} of {products.length} items
             </p>
           </div>
-          <div className="flex gap-2">
-            <div className="relative flex-1 md:w-64">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-40 flex-1 md:w-64">
               <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={q}
@@ -67,7 +67,7 @@ function Inventory() {
               aria-label="Filter by stock"
               value={status ?? ""}
               onChange={(e) => navigate({ search: (s) => ({ ...s, status: (e.target.value || undefined) as typeof status }), replace: true })}
-              className="rounded-lg bg-secondary px-2 text-sm outline-none focus:ring-2 focus:ring-ring/30"
+              className="min-h-9 rounded-lg bg-secondary px-2 text-sm outline-none focus:ring-2 focus:ring-ring/30"
             >
               <option value="">Any stock</option>
               <option value="attention">Needs restocking</option>
